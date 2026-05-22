@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warsaw Beauty Salon Explorer</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
+        h1 { text-align: center; color: #2c3e50; }
+        .controls { display: flex; justify-content: center; margin-bottom: 20px; }
+        select { padding: 10px; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); cursor: pointer; transition: transform 0.2s; }
+        .card:hover { transform: translateY(-5px); }
+        .card h3 { margin-top: 0; color: #2980b9; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; }
+        .modal-content { background: white; padding: 30px; border-radius: 8px; width: 400px; max-width: 90%; }
+        .modal-content input { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .modal-content label { font-weight: bold; font-size: 14px; display: block; margin-bottom: 4px; }
+        .btn-group { display: flex; justify-content: space-between; margin-top: 15px; }
+        button { padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-save { background-color: #27ae60; color: white; }
+        .btn-close { background-color: #e74c3c; color: white; }
+    </style>
+</head>
+<body>
+
+    <h1>Warsaw Beauty Salon Explorer</h1>
+
+    <div class="controls">
+        <select id="districtFilter" onchange="filterSalons()">
+            <option value="ALL">Wszystkie dzielnice</option>
+            <option value="Mokotów">Mokotów</option>
+            <option value="Wola">Wola</option>
+            <option value="Śródmieście">Śródmieście</option>
+            <option value="Ursynów">Ursynów</option>
+            <option value="Praga-Południe">Praga-Południe</option>
+            <option value="Bielany">Bielany</option>
+            <option value="Targówek">Targówek</option>
+        </select>
+    </div>
+
+    <div class="grid" id="salonsGrid">
+        </div>
+
+    <div class="modal" id="salonModal">
+        <div class="modal-content">
+            <h2 id="modalTitle">Szczegóły Salonu</h2>
+            <form id="editForm">
+                <input type="hidden" id="editId">
+                <label>Nazwa</label><input type="text" id="editName">
+                <label>Adres</label><input type="text" id="editAddress">
+                <label>Telefon</label><input type="text" id="editPhone">
+                <label>Strona WWW</label><input type="text" id="editWebsite">
+                <label>Usługi</label><input type="text" id="editServices">
+                <label>Ocena</label><input type="number" step="0.1" id="editRating">
+                <label>Ceny</label><input type="text" id="editPrice">
+                <div class="btn-group">
+                    <button type="button" class="btn-close" onclick="closeModal()">Zamknij</button>
+                    <button type="button" class="btn-save" onclick="saveSalon()">Zapisz zmiany</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:8000/api/salons';
+        let allSalons = [];
+
+        async function fetchSalons() {
+            try {
+                const response = await fetch(API_URL);
+                allSalons = await response.json();
+                renderSalons(allSalons);
+            } catch (error) {
+                console.error("Błąd podczas pobierania danych:", error);
+                document.getElementById('salonsGrid').innerHTML = '<p>Błąd ładowania danych. Upewnij się, że serwer FastAPI działa.</p>';
+            }
+        }
+
+        function renderSalons(salons) {
+            const grid = document.getElementById('salonsGrid');
+            grid.innerHTML = '';
+            salons.forEach(salon => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.onclick = () => openSalonDetails(salon.id); // Kliknięcie otwiera detale
+                card.innerHTML = `
+                    <h3>${salon.name}</h3>
+                    <p><strong>Dzielnica:</strong> ${salon.district}</p>
+                    <p><strong>Usługi:</strong> ${salon.services || 'Brak'}</p>
+                    <p><strong>Ocena:</strong> ⭐ ${salon.rating || 'Brak'}</p>
+                    <p><strong>Ceny:</strong> ${salon.price_range || 'Brak danych'}</p>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function filterSalons() {
+            const district = document.getElementById('districtFilter').value;
+            if (district === 'ALL') {
+                renderSalons(allSalons);
+            } else {
+                const filtered = allSalons.filter(s => s.district === district);
+                renderSalons(filtered);
+            }
+        }
+
+        async function openSalonDetails(id) {
+            const response = await fetch(`${API_URL}/${id}`);
+            const salon = await response.json();
+
+            document.getElementById('editId').value = salon.id;
+            document.getElementById('editName').value = salon.name || '';
+            document.getElementById('editAddress').value = salon.address || '';
+            document.getElementById('editPhone').value = salon.phone || '';
+            document.getElementById('editWebsite').value = salon.website || '';
+            document.getElementById('editServices').value = salon.services || '';
+            document.getElementById('editRating').value = salon.rating || '';
+            document.getElementById('editPrice').value = salon.price_range || '';
+
+            document.getElementById('salonModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('salonModal').style.display = 'none';
+        }
+
+        async function saveSalon() {
+            const id = document.getElementById('editId').value;
+            const updatedData = {
+                name: document.getElementById('editName').value,
+                address: document.getElementById('editAddress').value,
+                phone: document.getElementById('editPhone').value,
+                website: document.getElementById('editWebsite').value,
+                services: document.getElementById('editServices').value, // NOWA LINIJKA
+                rating: parseFloat(document.getElementById('editRating').value) || null,
+                price_range: document.getElementById('editPrice').value
+            };
+
+            const response = await fetch(`${API_URL}/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updatedData)
+            });
+
+            if (response.ok) {
+                alert('Zapisano zmiany!');
+                closeModal();
+                fetchSalons();
+            } else {
+                alert('Wystąpił błąd podczas zapisywania.');
+            }
+        }
+
+        // Uruchomienie przy starcie
+        fetchSalons();
+    </script>
+</body>
+</html>
